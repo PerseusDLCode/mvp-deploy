@@ -15,9 +15,18 @@
 #   ./setup-redirect.sh
 #
 # Settings (environment variables):
-#   REDIRECT_MVP_ORIGIN       Public MVP origin that redirects point at, and
-#                             where /cts-urns.json is fetched from. Required
-#                             the first time.
+#   REDIRECT_MVP_ORIGIN       Public MVP origin that redirects point at.
+#                             Required the first time.
+#   REDIRECT_MANIFEST_URL     Where the server fetches cts-urns.json (and the
+#                             chunks.json files beside it). Default: MVP on
+#                             this host, http://host.containers.internal:
+#                             MVP_SERVE_PORT/cts-urns.json, because the host
+#                             often can't reach its own public hostname
+#                             through the load balancer. Set it empty to
+#                             fetch from REDIRECT_MVP_ORIGIN instead.
+#   MVP_SERVE_PORT            MVP's host port, for the default above
+#                             (default: SERVE_PORT in APPS_DIR/mvp.env, else
+#                             8000).
 #   MORPH_URL                 The new morph page that legacy /hopper/morph
 #                             links go to (default: REDIRECT_MVP_ORIGIN/morph).
 #   REDIRECT_TRUSTED_PROXIES  Comma-separated load balancer addresses/CIDRs.
@@ -63,6 +72,16 @@ CRON_SCHEDULE="${CRON_SCHEDULE:-*/10 * * * *}"
 REDIRECT_DIR="${APPS_DIR}/perseus-redirect"
 REDIRECT_ENV_FILE="${APPS_DIR}/redirect.env"
 REDIRECT_DATA_DIR="${APPS_DIR}/redirect-data"
+
+# MVP runs on this host, so fetch the manifest from it directly rather than
+# out through the load balancer and back (hairpinning), which the LB or
+# firewall commonly drops. host.containers.internal is podman's name for the
+# host from inside a container.
+if [ -z "${MVP_SERVE_PORT:-}" ] && [ -f "${APPS_DIR}/mvp.env" ]; then
+  MVP_SERVE_PORT="$(sed -n 's/^SERVE_PORT=//p' "${APPS_DIR}/mvp.env" | tail -n 1)"
+fi
+MVP_SERVE_PORT="${MVP_SERVE_PORT:-8000}"
+REDIRECT_MANIFEST_URL="${REDIRECT_MANIFEST_URL-http://host.containers.internal:${MVP_SERVE_PORT}/cts-urns.json}"
 
 [ "$(id -u)" -ne 0 ] || die "run this as the perseus user, not root/sudo"
 command -v "$CONTAINER_CMD" >/dev/null 2>&1 || die "${CONTAINER_CMD} not found on PATH"
@@ -115,8 +134,12 @@ SERVE_PORT=${REDIRECT_SERVE_PORT}
 SERVE_CTR=redirect-serve
 STATE_FILE=${REDIRECT_DATA_DIR}/deployed.digest
 
-# Public MVP origin redirects point at; /cts-urns.json is fetched from it.
+# Public MVP origin redirects point at.
 MVP_ORIGIN=${REDIRECT_MVP_ORIGIN}
+# Where cts-urns.json (and the chunks.json files beside it) are fetched
+# from: MVP on this host, not through the load balancer, which this host
+# may not be able to reach. Empty: MVP_ORIGIN/cts-urns.json.
+MANIFEST_URL=${REDIRECT_MANIFEST_URL}
 # Where legacy /hopper/morph links go (empty: MVP_ORIGIN/morph).
 MORPH_URL=${MORPH_URL}
 # 302 until replayed coverage is trusted, then 301 (cached by browsers).
@@ -165,8 +188,9 @@ if [ -n "$HEALTH" ]; then
   echo "$HEALTH"
 else
   warn "perseus-redirect isn't healthy yet. It answers 503 until it has fetched" \
-       "the manifest: check that MVP_ORIGIN/cts-urns.json is reachable from this" \
-       "host, then: curl http://127.0.0.1:${REDIRECT_SERVE_PORT}/healthz ; podman logs redirect-serve"
+       "the manifest: check that ${REDIRECT_MANIFEST_URL:-${REDIRECT_MVP_ORIGIN}/cts-urns.json}" \
+       "is reachable from inside a container on this host" \
+       "(podman run --rm docker.io/curlimages/curl -sI <url>), then: curl http://127.0.0.1:${REDIRECT_SERVE_PORT}/healthz ; podman logs redirect-serve"
 fi
 
 cat <<SUMMARY

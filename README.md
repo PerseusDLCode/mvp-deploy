@@ -170,8 +170,13 @@ REDIRECT_TRUSTED_PROXIES=10.0.0.0/8 \
 ./setup-redirect.sh
 ```
 
-`REDIRECT_MVP_ORIGIN` is where redirects point, and where the server
-fetches `/cts-urns.json`. Optional settings:
+`REDIRECT_MVP_ORIGIN` is where redirects point. Optional settings:
+- `REDIRECT_MANIFEST_URL`: where the server fetches `cts-urns.json`. The
+  default is MVP on this host,
+  `http://host.containers.internal:<MVP port>/cts-urns.json`. A host behind
+  the Tufts load balancer may not be able to reach its own public hostname, so the
+  default skips the load balancer. Set it empty to fetch from
+  `REDIRECT_MVP_ORIGIN` instead.
 - `MORPH_URL`: where legacy morph links go. The default is
   `REDIRECT_MVP_ORIGIN/morph`.
 - `REDIRECT_SERVE_PORT`, `REDIRECT_IMAGE_TAG`, and the others listed in the
