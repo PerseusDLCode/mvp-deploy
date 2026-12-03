@@ -30,7 +30,7 @@
 #   REDIRECT_STATUS           302 (default) or 301.
 #   REDIRECT_REPO_URL / REDIRECT_BRANCH  Checkout to deploy from.
 #   GHCR_USER / GHCR_TOKEN    Only needed if the image is private.
-#   APPS_DIR                  Default: ~/apps, as for the other apps.
+#   APPS_DIR                  Default: /mvp_perseus/apps, as for the other apps.
 #   CRON_SCHEDULE             Default: every 10 minutes, as for the other apps.
 #
 # The env file (~/apps/redirect.env) is written ONCE. A re-run leaves it
@@ -45,7 +45,7 @@ log() { echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] $*"; }
 warn() { echo "WARN: $*" >&2; }
 die() { echo "ERROR: $*" >&2; exit 1; }
 
-APPS_DIR="${APPS_DIR:-${HOME}/apps}"
+APPS_DIR="${APPS_DIR:-/mvp_perseus/apps}"
 REDIRECT_REPO_URL="${REDIRECT_REPO_URL:-https://github.com/PerseusDLCode/perseus-redirect.git}"
 REDIRECT_BRANCH="${REDIRECT_BRANCH:-main}"
 REDIRECT_SERVE_PORT="${REDIRECT_SERVE_PORT:-8090}"
